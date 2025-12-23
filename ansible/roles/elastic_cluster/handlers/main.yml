@@ -1,0 +1,6 @@
+---
+# handlers/main.yml
+- name: Restart ES (compose)
+  command: docker compose up -d --pull always
+  args:
+    chdir: "{{ es_base_dir }}"

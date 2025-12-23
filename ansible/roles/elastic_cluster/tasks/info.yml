@@ -1,0 +1,113 @@
+- name: ES | Set connection + wait defaults
+  set_fact:
+    es_http_host_eff: "{{ es_http_host | default(host_ip | default(ansible_host | default(inventory_hostname))) }}"
+    es_http_port_eff: "{{ es_http_port | default(9200) }}"
+    es_scheme: "{{ es_scheme | default('http') }}"
+    es_auth_enabled: "{{ es_security_enabled | default(false) | bool }}"
+    es_verify_certs_eff: "{{ es_verify_certs | default(true) | bool }}"
+    es_wait_timeout_i: "{{ (es_wait_timeout | default(300)) | int }}"
+    es_wait_interval_i: "{{ (es_wait_interval | default(5)) | int }}"
+    es_retries_i: "{{ ((es_wait_timeout | default(300) | int) // (es_wait_interval | default(5) | int)) | int }}"
+
+- name: ES | Wait for TCP port
+  wait_for:
+    host: "{{ es_http_host_eff }}"
+    port: "{{ es_http_port_eff }}"
+    delay: 0
+    timeout: "{{ es_wait_timeout_i }}"
+
+- name: ES | Wait for HTTP endpoint (/)
+  uri:
+    url: "{{ es_scheme }}://{{ es_http_host_eff }}:{{ es_http_port_eff }}/"
+    method: GET
+    status_code: [200, 401]
+    return_content: false
+    force_basic_auth: "{{ es_auth_enabled }}"
+    url_username: "{{ es_user | default(omit) }}"
+    url_password: "{{ es_password | default(omit) }}"
+    validate_certs: "{{ es_verify_certs_eff }}"
+  register: es_root_wait
+  retries: "{{ es_retries_i }}"
+  delay: "{{ es_wait_interval_i }}"
+  until: es_root_wait.status in [200, 401]
+  changed_when: false
+
+# ——— health ca la curl ———
+- name: ES | _cat/health (text)
+  uri:
+    url: "{{ es_scheme }}://{{ es_http_host_eff }}:{{ es_http_port_eff }}/_cat/health"
+    method: GET
+    status_code: 200
+    return_content: true
+    force_basic_auth: "{{ es_auth_enabled }}"
+    url_username: "{{ es_user | default(omit) }}"
+    url_password: "{{ es_password | default(omit) }}"
+    validate_certs: "{{ es_verify_certs_eff }}"
+  register: es_cat_health
+  changed_when: false
+
+- name: ES | Show _cat/health (curl-like)
+  debug:
+    msg: "{{ es_cat_health.content | trim }}"
+
+# ——— nodes clar (JSON → pretty table) ———
+- name: ES | _cat/nodes (JSON pentru afișare clară)
+  uri:
+    url: "{{ es_scheme }}://{{ es_http_host_eff }}:{{ es_http_port_eff }}/_cat/nodes?format=json&h=ip,name,node.role,master,heap.percent,cpu,load_1m,load_5m,load_15m"
+    method: GET
+    status_code: 200
+    return_content: true
+    force_basic_auth: "{{ es_auth_enabled }}"
+    url_username: "{{ es_user | default(omit) }}"
+    url_password: "{{ es_password | default(omit) }}"
+    validate_certs: "{{ es_verify_certs_eff }}"
+  register: es_cat_nodes_json
+  changed_when: false
+
+- name: ES | Parse _cat/nodes JSON
+  set_fact:
+    es_cat_nodes_list: "{{ es_cat_nodes_json.json | default(es_cat_nodes_json.content | from_json) }}"
+
+- name: ES | Build pretty _cat/nodes table (header + rows)
+  set_fact:
+    es_nodes_table: |
+      {% set header = ["IP","NAME","ROLE","MASTER","HEAP%","CPU","LOAD1","LOAD5","LOAD15"] %}
+      {% set fmt = "%-16s %-30s %-6s %-6s %6s %5s %7s %7s %7s" %}
+      {% set h = fmt % (header[0],header[1],header[2],header[3],header[4],header[5],header[6],header[7],header[8]) %}
+      {% set sep = "-" * (16+1+30+1+6+1+6+1+6+1+5+1+7+1+7+1+7) %}
+      {{ h }}
+      {{ sep }}
+      {# sort: master '*' mai întâi, apoi IP #}
+      {% for n in (es_cat_nodes_list | sort(attribute='ip')) | sort(attribute='master', reverse=true) %}
+      {{ fmt % (
+        (n.ip | default('?')),
+        (n.name | default('?')),
+        (n['node.role'] | default(n.roles | default('?'))),
+        (n.master | default('?')),
+        (n['heap.percent'] | default('?')),
+        (n.cpu | default('?')),
+        (n.load_1m | default('?')),
+        (n.load_5m | default('?')),
+        (n.load_15m | default('?'))
+      ) }}
+      {% endfor %}
+
+- name: ES | Show _cat/nodes (pretty)
+  debug:
+    msg: "{{ es_nodes_table }}"
+
+- name: ES | Nodes legend (roles & master)
+  debug:
+    msg: |
+      Legendă:
+        ROLE (node.role):
+          i = ingest, d = data, m = master-eligible, r = remote_client, l = ml, t = transform, s = coordinating_only (-)
+        MASTER: "*" = current master, "-" = non-master
+
+- name: ES | Show current master
+  debug:
+    msg: >-
+      Master: {{
+        (es_cat_nodes_list | selectattr('master','equalto','*') | map(attribute='name') | list | first) | default('unknown')
+      }}
+

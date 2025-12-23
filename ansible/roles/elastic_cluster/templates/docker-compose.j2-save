@@ -1,0 +1,51 @@
+
+services:
+  {{ service_name | default('content_service') }}:
+    image: docker.elastic.co/elasticsearch/elasticsearch:{{ es_version }}
+    container_name: {{ es_instance_name }}
+    user: "1000:1000"
+    restart: unless-stopped
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    cap_add:
+      - IPC_LOCK
+    mem_limit: {{ es_mem_limit | default('2048m') }}
+    network_mode: "host"
+
+    environment:
+      - ES_JAVA_OPTS: "-Xms{{ es_heap }} -Xmx{{ es_heap }}"
+      - xpack.security.enabled: "{{ es_security_enabled | default(false) | bool }}"
+      - xpack.security.transport.ssl.enabled: "{{ es_transport_ssl | default(true) | bool }}"
+
+      - HTTP_PORT={{ es_http_port }}
+      - TRANSPORT_PORT={{ es_transport_port }}
+      - HOST_IP={{ host_ip }}
+      - CLUSTER_NAME={{ cluster_name }}
+      - NODE_NAME={{ node_name | quote }}
+      - BOOTSTRAP_MEMORY_LOCK={{ (bootstrap_memory_lock | default(true)) | ternary('true','false') }}
+      {% if es_repo_path is defined %}- PATH_REPO={{ es_repo_path }}{% endif %}
+      {% for n in es_nodes %}- DB_HOST_{{ loop.index }}={{ n.ip }}:{{ es_transport_port }}{% endfor %}
+#      - DB_HOST_1={{ db_host_1 }}
+#      - DB_HOST_2={{ db_host_2 }}
+#      - DB_HOST_3={{ db_host_3 }}
+      {# Generează DB_HOST_1..N din es_nodes #}
+       {% for n in es_nodes %}
+      - DB_HOST_{{ loop.index }}={{ n.ip }}:{{ es_transport_port }}
+      {% endfor %}  
+
+
+  
+    volumes:
+      - "{{ es_config_file }}:/usr/share/elasticsearch/config/elasticsearch.yml:ro"
+      - "{{ es_log4j_path }}:/usr/share/elasticsearch/config/log4j2.properties:ro"
+      - "{{ es_data_dir }}:/usr/share/elasticsearch/data:rw"
+      - "{{ es_logs_dir }}:/usr/share/elasticsearch/logs:rw"
+     {% if es_repo_path is defined %}
+      - "{{ es_repo_path }}:{{ es_repo_path }}:rw"
+     {% endif %}
+

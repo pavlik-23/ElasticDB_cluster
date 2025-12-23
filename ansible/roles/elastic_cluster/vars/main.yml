@@ -1,0 +1,39 @@
+# Porturi / nume
+es_http_port: 9272
+es_transport_port: 9372
+es_instance_name: "elasticsearch_{{ es_http_port }}"
+
+# Cluster
+service_name: "chat_changelogs"
+cluster_name: "{{ es_instance_name }}"
+es_version: "9.2.2"
+es_mem_limit: "16384m"
+es_heap: "8g"
+es_mem_limit: "4096"
+es_heap: "2g"
+mlock: true
+es_security_enabled: false
+es_transport_ssl: false
+
+# Noduri
+es_nodes:
+  - { name: "es-192.168.1.97-{{ es_http_port }}", ip: "192.168.1.97" }
+  - { name: "es-192.168.1.61-{{ es_http_port }}", ip: "192.168.1.61" }
+  - { name: "es-192.168.1.60-{{ es_http_port }}", ip: "192.168.1.60" }
+
+
+
+# IP & node
+host_ip: "{{ ansible_default_ipv4.address | default(ansible_host | default(inventory_hostname)) }}"
+node_name: "es-{{ host_ip | regex_replace('[^0-9A-Za-z_.-]','-') }}-{{ es_http_port }}"
+
+# Căi (fără subdir config)
+es_base_dir: "/storage/elasticsearch/{{ es_instance_name }}"
+es_logs_dir:   "{{ es_base_dir }}/elasticsearch_logs"
+es_data_dir:   "{{ es_base_dir }}/elasticsearch_data"
+es_repo_path:  "/home/backup_elasticsearch/elasticsearch"
+
+# ——— nou:
+es_config_file: "{{ es_base_dir }}/elasticsearch.yml"  # fișier în config/
+es_log4j_path: "{{ es_base_dir }}/log4j2.properties"   # fișier în config/
+

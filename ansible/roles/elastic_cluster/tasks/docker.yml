@@ -1,0 +1,50 @@
+# Ensure doar directoarele (NU fișierele)
+- name: Ensure ES dirs
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: 1000
+    group: 1000
+    mode: "0755"
+  loop:
+    - "{{ es_base_dir }}"
+    - "{{ es_logs_dir }}"
+    - "{{ es_data_dir }}"
+    - "{{ es_config_dir }}"     # <— nou: directorul de config
+
+# Curățare moșteniri: dacă log4j2.properties a rămas director pe vechea locație, șterge
+- name: Remove legacy log4j2.properties if left as directory in base dir
+  file:
+    path: "{{ es_base_dir }}/log4j2.properties"
+    state: absent
+
+- name: Template log4j2.properties (FIȘIER)
+  template:
+    src: log4j2.properties.j2
+    dest: "{{ es_log4j_path }}"           # ATENȚIE: fără slash la final!
+    owner: 1000
+    group: 1000
+    mode: "0644"
+
+- name: Template elasticsearch.yml (FIȘIER)
+  template:
+    src: elasticsearch.yml.j2
+    dest: "{{ es_config_file }}"
+    owner: 1000
+    group: 1000
+    mode: "0644"
+
+# Verificare existență fișiere
+- name: Verify config files exist
+  stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ es_config_file }}"
+    - "{{ es_log4j_path }}"
+  register: cfgs
+
+- name: Fail if missing
+  assert:
+    that:
+      - cfgs.results | map(attribute='stat.exists') | min
+    fail_msg: "Lipsește elasticsearch.yml sau log4j2.properties în {{ es_config_dir }}"

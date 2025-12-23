@@ -1,0 +1,14 @@
+[es01]
+10.192.21.14 ansible_ssh_user=root ansible_ssh_pass=Test123 ansible_ssh_common_args='-o StrictHostKeyChecking=no'
+[es02]
+10.192.21.15 ansible_ssh_user=root ansible_ssh_pass=Test123 ansible_ssh_common_args='-o StrictHostKeyChecking=no'
+[es03]
+10.192.21.16 ansible_ssh_user=root ansible_ssh_pass=Test123 ansible_ssh_common_args='-o StrictHostKeyChecking=no'
+
+[all:vars]
+ansible_hosts_es01=10.192.21.14
+ansible_hosts_es01_port=9301
+ansible_hosts_es02=10.192.21.15
+ansible_hosts_es02_port=9301
+ansible_hosts_es03=10.192.21.16
+ansible_hosts_es03_port=9301

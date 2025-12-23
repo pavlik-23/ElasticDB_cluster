@@ -1,0 +1,3 @@
+---
+- import_tasks: tasks/elasticsearch.yml
+- import_tasks: tasks/info.yml

@@ -1,0 +1,61 @@
+# {{ ansible_managed }}
+# Optimizat pentru Elasticsearch 9.x
+cluster.name: {{ cluster_name }}
+node.name: {{ node_name }}
+
+# ---------- Paths ----------
+{% if es_repo_path is defined %}
+path.repo: [ "{{ es_repo_path }}" ]
+{% endif %}
+
+# Memory lock
+bootstrap.memory_lock: {{ mlock | default(true) | bool }}
+
+# ---------- Network ----------
+network.host: {{ host_ip }}
+http.port: {{ es_http_port }}
+transport.port: {{ es_transport_port }}
+transport.compress: true # Setare Corectă pentru compresia transportului
+
+# CORS (optional)
+http.cors.enabled: true
+http.cors.allow-origin: "*"
+
+# ---------- Discovery and Bootstrap (Elasticsearch 8.x/9.x) ----------
+
+# Lista de noduri (adrese de transport - IP:PORT)
+discovery.seed_hosts:
+{% for n in es_nodes %}
+  - "{{ n.ip }}:{{ es_transport_port }}"
+{% endfor %}
+
+# Lista de Nume de noduri (NU IP:PORT) care vor forma prima dată clusterul.
+# ESTE OBLIGATORIE NUMAI LA PRIMA PORNIRE (se comentează după).
+cluster.initial_master_nodes:
+{% for n in (es_master_nodes | default(es_nodes)) %}
+  - "{{ n.name }}"
+{% endfor %}
+
+# ---------- Roles (Elasticsearch 8.x/9.x - înlocuiește node.master/data/ingest) ----------
+# Ex: ['master','data','ingest'] sau ['data_content','data_hot']
+node.roles: {{ node_roles | default(['master','data','ingest']) }}
+
+# ---------- Security (X-Pack) ----------
+xpack.security.enabled: {{ es_security_enabled | default(false) | bool }}
+
+# Transport TLS (Între noduri)
+xpack.security.transport.ssl:
+  enabled: {{ (es_transport_ssl | default(false) | bool) and (es_security_enabled | default(false) | bool) }}
+  verification_mode: certificate
+{% if (es_transport_ssl | default(false) | bool) and (es_security_enabled | default(false) | bool) %}
+xpack.security.transport.ssl.keystore.path: {{ es_transport_keystore_path | default('/usr/share/elasticsearch/config/certs/transport.p12') }}
+xpack.security.transport.ssl.truststore.path: {{ es_transport_truststore_path | default('/usr/share/elasticsearch/config/certs/transport.p12') }}
+{% endif %}
+
+# HTTP TLS (Client-to-Node)
+xpack.security.http.ssl:
+  enabled: {{ es_http_ssl | default(false) | bool and (es_security_enabled | default(false) | bool) }}
+{% if es_http_ssl | default(false) | bool and (es_security_enabled | default(false) | bool) %}
+xpack.security.http.ssl.keystore.path: {{ es_http_keystore_path | default('/usr/share/elasticsearch/config/certs/http.p12') }}
+xpack.security.http.ssl.truststore.path: {{ es_http_truststore_path | default('/usr/share/elasticsearch/config/certs/http.p12') }}
+{% endif %}

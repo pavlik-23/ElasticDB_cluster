@@ -1,0 +1,30 @@
+# ---- versiune & resurse
+es_version: "8.6.1"
+es_heap: "1024m"        # corespunde ES_JAVA_OPTS=-Xms1024m -Xmx1024m
+es_mem_limit: "2048m"   # mem_limit: 2048m în compose
+mlock: true             # BOOTSTRAP_MEMORY_LOCK=true
+cluster_name: "content_service"
+
+# ---- securitate (ca în exemplu: oprită)
+es_security_enabled: false
+es_transport_ssl: false
+
+# ---- nume serviciu (fix)
+service_name: "content_service"
+
+# ---- fișiere & volume RELATIVE (exact ca în docker-ul tău)
+#   ./elasticsearch.yml, ./log4j2.properties, ./elasticsearch_data, ./elasticsearch_logs
+es_config_dir: "."                                  # => ./elasticsearch.yml
+es_log4j_path: "./log4j2.properties"                # => ./log4j2.properties
+es_data_dir: "./elasticsearch_data"                 # => ./elasticsearch_data/
+es_logs_dir: "./elasticsearch_logs"                 # => ./elasticsearch_logs/
+es_repo_path: "/storage/backup_elasticsearch/elasticsearch"  # montat rw
+
+# ---- cluster seed hosts (IP-uri fixe, portul transport se ia din es_transport_port)
+es_nodes:
+  - { name: "es-147-9205", ip: "10.192.24.147" }
+  - { name: "es-149-9205", ip: "10.192.24.149" }
+  - { name: "es-151-9205", ip: "10.192.24.151" }
+
+# container_name derivat din port (nu e folosit direct în compose-ul tău, dar e util)
+es_instance_name: "elasticsearch_{{ es_http_port }}"

@@ -1,0 +1,41 @@
+
+services:
+  {{ service_name | default('ansible-elastic') }}:
+    image: docker.elastic.co/elasticsearch/elasticsearch:{{ es_version }}
+    container_name: {{ es_instance_name }}
+    user: "1000:1000"
+    restart: unless-stopped
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    cap_add:
+      - IPC_LOCK
+    mem_limit: {{ es_mem_limit | default('2048m') }}m
+    network_mode: "host"
+
+    environment:
+      - ES_JAVA_OPTS=-Xms{{ es_heap }} -Xmx{{ es_heap }}
+      - xpack.security.enabled=false
+      - xpack.security.transport.ssl.enabled=false
+      - HTTP_PORT={{ es_http_port }}
+      - TRANSPORT_PORT={{ es_transport_port }}
+      - HOST_IP={{ host_ip }}
+      - CLUSTER_NAME={{ cluster_name }}
+      - NODE_NAME={{ node_name | quote }}
+      - BOOTSTRAP_MEMORY_LOCK={{ (bootstrap_memory_lock | default(true)) | ternary('true','false') }}
+      {% if es_repo_path is defined -%}
+      - PATH_REPO={{ es_repo_path }}
+      {%- endif %}
+
+  
+  
+    volumes:
+      - "./elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml"
+      - "./log4j2.properties:/usr/share/elasticsearch/config/log4j2.properties"
+      - "./elasticsearch_data:/usr/share/elasticsearch/data:rw"
+      - "./elasticsearch_logs:/usr/share/elasticsearch/logs:rw"
+      {% if es_repo_path %}- "{{ es_repo_path }}:{{ es_repo_path }}:rw"{% endif %}
